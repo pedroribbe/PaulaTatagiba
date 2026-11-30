@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Tatagiba Arquitetura | Simulação de navegação</title>
+<meta name="robots" content="noindex"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;600;700;800&family=Work+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          "tertiary": "#74594a",
+          "on-surface-variant": "#5b605f",
+          "primary": "#586155",
+          "on-surface": "#2f3333",
+          "outline-variant": "#afb3b2",
+          "surface-container-low": "#f3f4f3",
+          "background": "#faf9f8",
+          "surface-container": "#edeeed",
+        },
+        fontFamily: { "headline": ["Manrope"], "body": ["Work Sans"], "label": ["Work Sans"] },
+        borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+      },
+    },
+  }
+</script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; }
+  html { scroll-behavior: auto; }
+  body { font-family: 'Work Sans', sans-serif; overflow-x: hidden; background: #faf9f8; }
+
+  /* Palco do percurso */
+  #percurso { position: relative; height: 900vh; background: #1f1d1a; }
+  #palco { position: sticky; top: 0; height: 100vh; height: 100svh; width: 100%; overflow: hidden; }
+  #tela { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #vinheta { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(20,20,18,.45), rgba(20,20,18,0) 22%, rgba(20,20,18,0) 55%, rgba(20,20,18,.55)); }
+  #vinheta-lateral { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease;
+    background: linear-gradient(to right, rgba(20,20,18,.55), rgba(20,20,18,0) 55%); }
+
+  /* Textos de cada capítulo */
+  .cena { position: absolute; pointer-events: none; opacity: 0; will-change: opacity, transform; color: #faf9f8; }
+  .cena.ativa { pointer-events: auto; }
+  .cena h2, .cena h1 { text-shadow: 0 1px 24px rgba(0,0,0,.25); }
+
+  /* Trilha de capítulos */
+  #trilha { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 22px; z-index: 5; }
+  #trilha button { display: flex; align-items: center; justify-content: flex-end; gap: 14px; color: rgba(250,249,248,.55); background: none; border: 0; cursor: pointer; padding: 0; }
+  #trilha .rot { font-family: Manrope, sans-serif; font-size: 10px; letter-spacing: .25em; text-transform: uppercase; opacity: 0; transform: translateX(6px); transition: all .4s ease; white-space: nowrap; }
+  #trilha .traco { width: 18px; height: 1px; background: currentColor; transition: all .4s ease; }
+  #trilha button:hover .rot, #trilha button.ativo .rot { opacity: 1; transform: none; }
+  #trilha button.ativo { color: #faf9f8; }
+  #trilha button.ativo .traco { width: 40px; }
+
+  /* Barra de progresso e linha do tempo (mobile) */
+  #barra { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: rgba(250,249,248,.15); z-index: 5; }
+  #barra i { display: block; height: 100%; width: 0; background: #A4A693; }
+  #capitulos-m { position: absolute; left: 0; right: 0; bottom: 14px; display: none; justify-content: space-between; padding: 0 16px; z-index: 5; }
+  #capitulos-m button { font-family: Manrope, sans-serif; font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: rgba(250,249,248,.5); background: none; border: 0; padding: 8px 0; }
+  #capitulos-m button.ativo { color: #faf9f8; }
+  @media (max-width: 767px) {
+    #trilha { display: none; }
+    #capitulos-m { display: flex; }
+  }
+
+  /* Navegação */
+  #nav { position: fixed; top: 0; left: 0; right: 0; z-index: 50; transition: background-color .5s ease, color .5s ease, border-color .5s ease; color: #faf9f8; border-bottom: 1px solid transparent; }
+  #nav.solida { background: #F7F6F5; color: #2f3333; border-color: rgba(175,179,178,.15); }
+  #nav a { color: inherit; }
+  #nav .lnk { opacity: .75; transition: opacity .3s; }
+  #nav .lnk:hover { opacity: 1; }
+
+  /* Carregamento */
+  #carregando { position: fixed; inset: 0; z-index: 9999; background: #faf9f8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; transition: opacity 1s ease; }
+  #carregando .linha { width: 120px; height: 1px; background: #e6e9e7; overflow: hidden; }
+  #carregando .linha i { display: block; height: 100%; width: 0; background: #A4A693; transition: width .2s linear; }
+
+  #rolar { animation: sobe 2.2s ease-in-out infinite; }
+  @keyframes sobe { 0%,100% { transform: translateY(0); opacity: .7 } 50% { transform: translateY(6px); opacity: 1 } }
+
+  .project-card:hover .project-overlay { opacity: 1; }
+  .project-card:hover img { transform: scale(1.03); }
+</style>
+</head>
+<body class="text-on-surface">
+
+<div id="carregando">
+  <span style="font-family:Manrope,sans-serif;font-weight:300;font-size:1rem;letter-spacing:.25em;text-transform:uppercase;color:#2f3333;">Tatagiba Arquitetura</span>
+  <div class="linha"><i id="carregando-barra"></i></div>
+</div>
+
+<!-- Nav -->
+<nav id="nav">
+  <div class="flex justify-between items-center w-full px-4 sm:px-8 py-5 max-w-screen-2xl mx-auto">
+    <a href="../index.html" class="font-headline font-light text-base md:text-lg tracking-[0.2em] uppercase whitespace-nowrap">Tatagiba Arquitetura</a>
+    <div class="hidden md:flex gap-12 items-center">
+      <a class="lnk font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="#percurso" data-ir="0">Home</a>
+      <a class="lnk font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="../sobre.html">Sobre</a>
+      <a class="lnk font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="#projetos">Projetos</a>
+      <a class="lnk font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="../contato.html">Contato</a>
+    </div>
+    <button id="menu-btn" class="md:hidden" aria-label="Menu"><span class="material-symbols-outlined">menu</span></button>
+  </div>
+  <div id="mobile-menu" class="hidden md:hidden bg-[#F7F6F5] text-on-surface px-4 py-6 flex flex-col gap-6">
+    <a class="font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="#percurso" data-ir="0">Home</a>
+    <a class="font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="../sobre.html">Sobre</a>
+    <a class="font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="#projetos">Projetos</a>
+    <a class="font-headline font-semibold tracking-[0.2em] text-xs uppercase" href="../contato.html">Contato</a>
+  </div>
+</nav>
+
+<!-- Percurso guiado pela rolagem -->
+<section id="percurso" aria-label="Percurso pela casa">
+  <div id="palco">
+    <canvas id="tela" aria-hidden="true"></canvas>
+    <div id="vinheta"></div>
+    <div id="vinheta-lateral"></div>
+
+    <!-- 01 Sala -->
+    <div class="cena inset-0 flex flex-col items-center justify-center text-center px-4" data-de="0" data-ate="0.13" data-entra="0">
+      <h1 class="font-headline font-bold text-3xl sm:text-5xl md:text-7xl tracking-[0.3em] sm:tracking-[0.4em] uppercase mb-6 leading-tight">Tatagiba Arquitetura</h1>
+      <p class="font-body text-xs sm:text-sm md:text-base tracking-[0.2em] sm:tracking-[0.3em] uppercase opacity-90">Arquitetura e Interiores. Rio de Janeiro.</p>
+      <div class="absolute bottom-20 md:bottom-12 inset-x-0 flex justify-center"><div id="rolar" class="flex flex-col items-center gap-2 opacity-80">
+        <span class="font-label text-[10px] tracking-[0.3em] uppercase">Role para entrar</span>
+        <span class="material-symbols-outlined">expand_more</span>
+      </div></div>
+    </div>
+
+    <!-- 02 Interiores -->
+    <div class="cena left-4 right-4 sm:left-8 md:left-16 bottom-24 md:bottom-20 max-w-md" data-de="0.17" data-ate="0.33" data-lateral="1">
+      <span class="font-label uppercase tracking-[0.3em] text-[10px] block mb-4 opacity-80">02 / Design de Interiores</span>
+      <h2 id="manifesto-titulo" class="font-headline font-light text-2xl md:text-4xl leading-snug mb-5">Desenhamos espaços onde a matéria e a luz dialogam com a essência humana.</h2>
+      <p class="exp-texto font-body text-sm md:text-base opacity-90 leading-relaxed" data-i="1">Curadoria de mobiliário e texturas que proporcionam conforto tátil e equilíbrio visual.</p>
+    </div>
+
+    <!-- 03 Passagem -->
+    <div class="cena left-4 right-4 sm:left-8 md:left-16 bottom-24 md:bottom-20 max-w-md" data-de="0.38" data-ate="0.52" data-lateral="1">
+      <span class="font-label uppercase tracking-[0.3em] text-[10px] block mb-4 opacity-80">01 / Arquitetura Residencial</span>
+      <h2 class="font-headline font-light text-2xl md:text-4xl leading-snug mb-5">A casa continua além da porta.</h2>
+      <p class="exp-texto font-body text-sm md:text-base opacity-90 leading-relaxed" data-i="0">Projetos únicos que traduzem o estilo de vida e os sonhos de cada família em espaços atemporais.</p>
+    </div>
+
+    <!-- 04 Jardim -->
+    <div class="cena left-4 right-4 sm:left-8 md:left-16 bottom-24 md:bottom-20 max-w-md" data-de="0.56" data-ate="0.72" data-lateral="1">
+      <span class="font-label uppercase tracking-[0.3em] text-[10px] block mb-4 opacity-80">03 / Gestão de Obras</span>
+      <h2 class="font-headline font-light text-2xl md:text-4xl leading-snug mb-5">Pedra, madeira e verde no mesmo desenho.</h2>
+      <p class="exp-texto font-body text-sm md:text-base opacity-90 leading-relaxed" data-i="2">Acompanhamento técnico rigoroso para garantir que a execução seja fiel ao conceito projetado.</p>
+    </div>
+
+    <!-- 05 Fachada -->
+    <div class="cena left-4 right-4 sm:left-8 md:left-16 bottom-24 md:bottom-20 max-w-lg" data-de="0.84" data-ate="1.01" data-lateral="1">
+      <span class="font-label uppercase tracking-[0.3em] text-[10px] block mb-4 opacity-80">Casa Itanhangá / Rio de Janeiro</span>
+      <h2 class="font-headline font-bold text-3xl md:text-5xl tracking-[0.15em] uppercase leading-tight mb-6">Vamos projetar a sua casa?</h2>
+      <div class="flex flex-wrap gap-6 items-center">
+        <a href="../projeto.html?id=casa-itanhanga" class="inline-flex items-center gap-3 group">
+          <span class="font-label uppercase tracking-[0.2em] text-xs border-b border-white/50 pb-1 group-hover:border-white">Ver este projeto</span>
+          <span class="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">arrow_forward</span>
+        </a>
+        <a href="../contato.html" class="inline-flex items-center gap-3 group">
+          <span class="font-label uppercase tracking-[0.2em] text-xs border-b border-white/50 pb-1 group-hover:border-white">Fale conosco</span>
+          <span class="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">arrow_forward</span>
+        </a>
+      </div>
+    </div>
+
+    <nav id="trilha" aria-label="Capítulos"></nav>
+    <div id="capitulos-m"></div>
+    <div id="barra"><i></i></div>
+  </div>
+</section>
+
+<!-- Projetos Selecionados -->
+<section id="projetos" class="scroll-mt-16 bg-surface-container-low py-16 md:py-32 px-4 sm:px-8">
+  <div class="max-w-screen-2xl mx-auto">
+    <span class="text-tertiary font-label uppercase tracking-[0.2em] text-xs block mb-8 md:mb-12">Projetos selecionados</span>
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 md:gap-10" id="featured-grid"></div>
+    <div class="mt-10 md:mt-16 text-center">
+      <a href="../projetos.html" class="inline-flex items-center gap-4 group">
+        <span class="font-label uppercase tracking-[0.2em] text-xs border-b border-outline-variant pb-1 group-hover:border-primary transition-colors">Ver todos os projetos</span>
+        <span class="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">arrow_forward</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="bg-[#677064] text-[#faf9f8] border-t border-[#a4a693]/20 py-12 md:py-16 px-4 sm:px-6">
+  <div class="flex flex-col items-center text-center w-full max-w-screen-xl mx-auto">
+    <div class="text-lg sm:text-2xl font-light tracking-[0.4em] text-white mb-8 md:mb-12 uppercase font-headline">Tatagiba Arquitetura</div>
+    <div class="flex flex-wrap justify-center gap-8 md:gap-12 mb-10 md:mb-16 tracking-[0.15em] text-xs uppercase">
+      <a class="text-[#ced7c9] hover:text-white transition-all duration-300" href="../index.html">Home</a>
+      <a class="text-[#ced7c9] hover:text-white transition-all duration-300" href="../sobre.html">Sobre</a>
+      <a class="text-[#ced7c9] hover:text-white transition-all duration-300" href="../projetos.html">Projetos</a>
+      <a class="text-[#ced7c9] hover:text-white transition-all duration-300" href="../contato.html">Contato</a>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 md:gap-12 w-full text-sm text-[#ced7c9] mb-10 md:mb-16 border-y border-white/10 py-10 md:py-12">
+      <div><h6 class="text-white font-bold uppercase tracking-widest mb-3 text-xs">Localização</h6><p id="footer-endereco" class="text-sm">Rua Visconde de Pirajá<br/>Ipanema, Rio de Janeiro, RJ</p></div>
+      <div><h6 class="text-white font-bold uppercase tracking-widest mb-3 text-xs">Contato</h6><p class="text-sm"><span id="footer-email">contato@tatagiba.arq.br</span><br/><span id="footer-telefone">+55 21 99999-9999</span></p></div>
+      <div><h6 class="text-white font-bold uppercase tracking-widest mb-3 text-xs">Social</h6><p id="footer-instagram" class="text-sm">@tatagiba.arquitetura</p></div>
+    </div>
+    <div class="tracking-[0.15em] text-[10px] uppercase opacity-60">© 2025 Tatagiba Arquitetura. Todos os direitos reservados.</div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // Capítulos: ponto (0 a 1) do percurso onde cada um começa
+  const CAPITULOS = [
+    { nome: 'Sala',       p: 0.00 },
+    { nome: 'Interiores', p: 0.22 },
+    { nome: 'Passagem',   p: 0.43 },
+    { nome: 'Jardim',     p: 0.62 },
+    { nome: 'Fachada',    p: 0.93 },
+  ];
+
+  const TOTAL = 225;
+  const mobile = Math.min(window.innerWidth, window.innerHeight) < 600;
+  const pasta = mobile ? 'frames-m' : 'frames';
+  const src = i => `${pasta}/${String(i + 1).padStart(3, '0')}.webp`;
+
+  const canvas = document.getElementById('tela');
+  const ctx = canvas.getContext('2d');
+  const percurso = document.getElementById('percurso');
+  const cenas = [...document.querySelectorAll('.cena')];
+  const lateral = document.getElementById('vinheta-lateral');
+  const barra = document.querySelector('#barra i');
+  const nav = document.getElementById('nav');
+
+  // Carregamento: quadros-chave primeiro, depois o restante
+  const quadros = new Array(TOTAL);
+  const ordem = [];
+  for (let passo of [16, 4, 1]) for (let i = 0; i < TOTAL; i += passo) if (!ordem.includes(i)) ordem.push(i);
+  let carregados = 0;
+  const barraLoad = document.getElementById('carregando-barra');
+  const telaLoad = document.getElementById('carregando');
+  const chaves = Math.ceil(TOTAL / 16);
+  let liberado = false;
+  function liberar() {
+    if (liberado) return; liberado = true;
+    telaLoad.style.opacity = '0';
+    setTimeout(() => telaLoad.remove(), 1000);
+  }
+  setTimeout(liberar, 8000);
+
+  let fila = 0;
+  function carregarProximo() {
+    if (fila >= ordem.length) return;
+    const i = ordem[fila++];
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      quadros[i] = img; carregados++;
+      if (!liberado) barraLoad.style.width = Math.min(100, carregados / chaves * 100) + '%';
+      if (i === 0) desenhar(true);
+      if (carregados >= chaves) liberar();
+      carregarProximo();
+    };
+    img.onerror = carregarProximo;
+    img.src = src(i);
+  }
+  for (let k = 0; k < 6; k++) carregarProximo();
+
+  // Desenho em modo "cover"
+  let dpr = 1, W = 0, H = 0;
+  function redimensionar() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    desenhar(true);
+  }
+  function quadroMaisProximo(i) {
+    if (quadros[i]) return quadros[i];
+    for (let d = 1; d < TOTAL; d++) {
+      if (quadros[i - d]) return quadros[i - d];
+      if (quadros[i + d]) return quadros[i + d];
+    }
+    return null;
+  }
+  let atual = 0, alvo = 0, ultimoDesenhado = -1;
+  function desenhar(forcar) {
+    const i = Math.max(0, Math.min(TOTAL - 1, Math.round(atual)));
+    const img = quadroMaisProximo(i);
+    if (!img || (!forcar && img === ultimoDesenhado)) return;
+    ultimoDesenhado = img;
+    const s = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+    const w = img.naturalWidth * s, h = img.naturalHeight * s;
+    ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  }
+
+  // Progresso da rolagem
+  function progresso() {
+    const r = percurso.getBoundingClientRect();
+    const curso = percurso.offsetHeight - window.innerHeight;
+    return Math.max(0, Math.min(1, -r.top / curso));
+  }
+  const suave = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  function atualizarCenas(p) {
+    let lat = 0;
+    cenas.forEach(c => {
+      const de = +c.dataset.de, ate = +c.dataset.ate, f = 0.035;
+      const entra = c.dataset.entra === '0' ? 1 : suave(de, de + f, p);
+      const sai = 1 - suave(ate - f, ate, p);
+      const o = Math.min(entra, sai);
+      c.style.opacity = o;
+      c.style.transform = `translateY(${(1 - o) * 18}px)`;
+      c.classList.toggle('ativa', o > 0.5);
+      if (c.dataset.lateral) lat = Math.max(lat, o);
+    });
+    lateral.style.opacity = lat;
+    barra.style.width = (p * 100) + '%';
+    let ativo = 0;
+    CAPITULOS.forEach((c, i) => { if (p >= c.p - 0.02) ativo = i; });
+    document.querySelectorAll('[data-cap]').forEach(b => b.classList.toggle('ativo', +b.dataset.cap === ativo));
+    const fim = percurso.getBoundingClientRect().bottom <= 80;
+    nav.classList.toggle('solida', fim);
+  }
+
+  function laco() {
+    const p = progresso();
+    alvo = p * (TOTAL - 1);
+    atual += (alvo - atual) * 0.18;
+    if (Math.abs(alvo - atual) < 0.01) atual = alvo;
+    desenhar(false);
+    atualizarCenas(p);
+    requestAnimationFrame(laco);
+  }
+
+  // Navegação por capítulos
+  function irPara(p) {
+    const curso = percurso.offsetHeight - window.innerHeight;
+    const y = percurso.offsetTop + curso * (p + 0.04 * (p > 0));
+    window.scrollTo({ top: y, behavior: 'smooth' });
+  }
+  const trilha = document.getElementById('trilha');
+  const capM = document.getElementById('capitulos-m');
+  CAPITULOS.forEach((c, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    trilha.insertAdjacentHTML('beforeend', `<button data-cap="${i}" aria-label="${c.nome}"><span class="rot">${n} ${c.nome}</span><span class="traco"></span></button>`);
+    capM.insertAdjacentHTML('beforeend', `<button data-cap="${i}">${c.nome}</button>`);
+  });
+  document.querySelectorAll('[data-cap]').forEach(b => b.addEventListener('click', () => irPara(CAPITULOS[+b.dataset.cap].p)));
+  document.querySelectorAll('[data-ir]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); irPara(0); }));
+  document.querySelectorAll('a[href="#projetos"]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault(); document.getElementById('projetos').scrollIntoView({ behavior: 'smooth' });
+  }));
+  document.getElementById('menu-btn').addEventListener('click', () => document.getElementById('mobile-menu').classList.toggle('hidden'));
+
+  window.addEventListener('resize', redimensionar);
+  redimensionar();
+  requestAnimationFrame(laco);
+})();
+</script>
+
+<script type="module">
+  const catLabel = { residencial: 'Residencial', comercial: 'Comercial', infantil: 'Infantil' };
+  const layouts = [
+    { cols: 'md:col-span-8', aspect: 'aspect-[16/9]' },
+    { cols: 'md:col-span-4', aspect: 'aspect-[16/9] md:aspect-[3/4]' },
+    { cols: 'md:col-span-4', aspect: 'aspect-[16/9] md:aspect-square' },
+    { cols: 'md:col-span-8', aspect: 'aspect-[16/9] md:aspect-[21/9]' },
+  ];
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+  function renderProjetos(lista) {
+    const featured = (lista || []).filter(p => p.featured).slice(0, 4);
+    document.getElementById('featured-grid').innerHTML = featured.map((p, i) => {
+      const l = layouts[i] || layouts[0];
+      const href = p.id ? `../projeto.html?id=${encodeURIComponent(p.id)}` : `../projeto.html?i=${i}`;
+      return `<a href="${href}" class="${l.cols} project-card relative overflow-hidden block ${l.aspect} bg-surface-container">
+        <img alt="${esc(p.name)}" loading="lazy" class="w-full h-full object-cover transition-transform duration-700" src="${esc(p.image)}"/>
+        <div class="project-overlay absolute inset-0 bg-[#D2C2AC]/50 opacity-0 transition-opacity duration-500 flex flex-col items-center justify-center text-center p-4 sm:p-8 backdrop-blur-[2px]">
+          <span class="font-body font-light text-xs tracking-[0.3em] uppercase text-on-surface mb-2">${esc(catLabel[p.category] || p.category)}</span>
+          <h4 class="font-headline font-bold text-xl sm:text-2xl tracking-wide text-on-surface uppercase">${esc(p.name)}</h4>
+        </div>
+      </a>`;
+    }).join('');
+  }
+
+  function aplicarConteudo(c) {
+    if (!c) return;
+    if (c.home) {
+      if (c.home.manifesto_titulo) document.getElementById('manifesto-titulo').textContent = c.home.manifesto_titulo;
+      (c.home.expertise || []).forEach((e, i) => {
+        const el = document.querySelector(`.exp-texto[data-i="${i}"]`);
+        if (el && e.texto) el.textContent = e.texto;
+      });
+    }
+    if (c.contato) {
+      if (c.contato.endereco)  document.getElementById('footer-endereco').textContent  = c.contato.endereco;
+      if (c.contato.email)     document.getElementById('footer-email').textContent     = c.contato.email;
+      if (c.contato.telefone)  document.getElementById('footer-telefone').textContent  = c.contato.telefone;
+      if (c.contato.instagram) document.getElementById('footer-instagram').textContent = c.contato.instagram;
+    }
+  }
+
+  try {
+    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js');
+    const { getFirestore, doc, getDoc } = await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js');
+    const app = initializeApp({
+      apiKey:            "AIzaSyBo0HJWT_OMe6SkBIcQ0gmHoym-I8wDpyw",
+      authDomain:        "tatagiba-arquitetura.firebaseapp.com",
+      projectId:         "tatagiba-arquitetura",
+      storageBucket:     "tatagiba-arquitetura.firebasestorage.app",
+      messagingSenderId: "649936737333",
+      appId:             "1:649936737333:web:661bae2f86310a8c128d7c",
+    });
+    const db = getFirestore(app);
+    const [snapC, snapP] = await Promise.all([getDoc(doc(db, 'settings', 'content')), getDoc(doc(db, 'settings', 'projects'))]);
+    aplicarConteudo(snapC.data());
+    renderProjetos((snapP.data() || {}).projects);
+  } catch (e) {
+    console.warn('Firebase indisponível, usando dados locais:', e);
+    try {
+      const [c, p] = await Promise.all([fetch('../data/content.json').then(r => r.json()), fetch('../data/projects.json').then(r => r.json())]);
+      aplicarConteudo(c); renderProjetos(p.projects);
+    } catch (_) {}
+  }
+</script>
+</body>
+</html>
